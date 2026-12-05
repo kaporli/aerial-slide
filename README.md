@@ -1,8 +1,10 @@
 # Aerial Slide
 
-Press Crouch in the air and V slides before touching the ground, then lands in a slide at full speed.
+Start your slide while in mid air to maintain your momentum.
 
-In the game a slide can only start on the ground, and a landing first drops V into a run. With an air dash or a double jump behind it, that landing throws the speed away. With this mod the slide starts in the air and the landing is part of it.
+![Aerial Slide](nexus/thumbnail.png)
+
+Press Crouch in the air and V slides before touching the ground, then lands in a slide at full speed. In the game a slide can only start on the ground, and a landing first drops V into a run. With an air dash or a double jump behind it, that landing throws the speed away. With this mod the slide starts in the air and the landing is part of it.
 
 ## Features
 

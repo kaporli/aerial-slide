@@ -1,35 +1,35 @@
-module MidAirSlide
+module AerialSlide
 
 // Crouch pressed in the air drops into slideFall, the game's airborne slide
 // state (normally reached only by sliding off a ledge). On touchdown it
 // continues as a ground slide, without the landing state.
 //
 // The transitions from the air states to slideFall are added by the CET part
-// (MidAirSlide/init.lua). This file decides when they may fire.
+// (AerialSlide/init.lua). This file decides when they may fire.
 
 // Writes entries and refusals to the CET game log (gamelog.log).
-public func MidAirSlideDebug() -> Bool = true
+public func AerialSlideDebug() -> Bool = true
 
 // Seconds a crouch press in the air stays valid.
-public func MidAirSlideRequestWindow() -> Float = 1.0
+public func AerialSlideRequestWindow() -> Float = 1.0
 
-public func MidAirSlideNow(const scriptInterface: ref<StateGameScriptInterface>) -> Float {
+public func AerialSlideNow(const scriptInterface: ref<StateGameScriptInterface>) -> Float {
   return EngineTime.ToFloat(GameInstance.GetSimTime(scriptInterface.executionOwner.GetGame()));
 }
 
 // Seconds since the time stored under `name`, large when nothing is stored.
-public func MidAirSlideAge(const stateContext: ref<StateContext>, name: CName, const scriptInterface: ref<StateGameScriptInterface>) -> Float {
+public func AerialSlideAge(const stateContext: ref<StateContext>, name: CName, const scriptInterface: ref<StateGameScriptInterface>) -> Float {
   let stored: StateResultFloat = stateContext.GetPermanentFloatParameter(name);
   if !stored.valid {
     return 100000.0;
   }
-  return MidAirSlideNow(scriptInterface) - stored.value;
+  return AerialSlideNow(scriptInterface) - stored.value;
 }
 
 // True after an air dash out of slideFall while crouch is still held or
 // toggled: the slide resumes when the dash ends.
-public func MidAirSlideResume(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  return MidAirSlideAge(stateContext, n"MidAirSlideResumeTime", scriptInterface) <= 2.0
+public func AerialSlideResume(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  return AerialSlideAge(stateContext, n"AerialSlideResumeTime", scriptInterface) <= 2.0
     && (scriptInterface.GetActionValue(n"Crouch") > 0.0 || stateContext.GetConditionBool(n"CrouchToggled"));
 }
 
@@ -40,9 +40,9 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   let fromSlideFall: Bool = Equals(stateContext.GetStateMachineCurrentState(n"Locomotion"), n"slideFall");
   wrappedMethod(stateContext, scriptInterface);
   if fromSlideFall {
-    stateContext.SetPermanentFloatParameter(n"MidAirSlideResumeTime", MidAirSlideNow(scriptInterface), true);
-    if MidAirSlideDebug() {
-      FTLog("MidAirSlide: air dash out of the mid-air slide");
+    stateContext.SetPermanentFloatParameter(n"AerialSlideResumeTime", AerialSlideNow(scriptInterface), true);
+    if AerialSlideDebug() {
+      FTLog("AerialSlide: air dash out of the mid-air slide");
     }
   }
 }
@@ -66,11 +66,11 @@ protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scrip
   }
   // Jump cancels crouch in the game, so it cancels the request too.
   if scriptInterface.IsActionJustPressed(n"Jump") {
-    stateContext.SetPermanentFloatParameter(n"MidAirSlideRequestTime", -1000.0, true);
+    stateContext.SetPermanentFloatParameter(n"AerialSlideRequestTime", -1000.0, true);
     return;
   }
   if scriptInterface.IsActionJustPressed(n"Crouch") || scriptInterface.IsActionJustTapped(n"ToggleCrouch") || scriptInterface.IsActionJustHeld(n"ToggleCrouch") {
-    stateContext.SetPermanentFloatParameter(n"MidAirSlideRequestTime", MidAirSlideNow(scriptInterface), true);
+    stateContext.SetPermanentFloatParameter(n"AerialSlideRequestTime", AerialSlideNow(scriptInterface), true);
   }
 }
 
@@ -84,8 +84,8 @@ protected const func EnterCondition(const stateContext: ref<StateContext>, const
   if this.IsTouchingGround(scriptInterface) {
     return false;
   }
-  let requestAge: Float = MidAirSlideAge(stateContext, n"MidAirSlideRequestTime", scriptInterface);
-  if requestAge > MidAirSlideRequestWindow() && !MidAirSlideResume(stateContext, scriptInterface) {
+  let requestAge: Float = AerialSlideAge(stateContext, n"AerialSlideRequestTime", scriptInterface);
+  if requestAge > AerialSlideRequestWindow() && !AerialSlideResume(stateContext, scriptInterface) {
     return false;
   }
 
@@ -114,13 +114,13 @@ protected const func EnterCondition(const stateContext: ref<StateContext>, const
     && facts.GetFact(n"wr_wall_active") <= 0
     && facts.GetFact(n"wr_safe_roll") <= 0;
 
-  if MidAirSlideDebug() && !allowed {
+  if AerialSlideDebug() && !allowed {
     // One line per press.
-    let request: StateResultFloat = stateContext.GetPermanentFloatParameter(n"MidAirSlideRequestTime");
-    let logged: StateResultFloat = stateContext.GetPermanentFloatParameter(n"MidAirSlideLoggedRequest");
+    let request: StateResultFloat = stateContext.GetPermanentFloatParameter(n"AerialSlideRequestTime");
+    let logged: StateResultFloat = stateContext.GetPermanentFloatParameter(n"AerialSlideLoggedRequest");
     if !logged.valid || logged.value != request.value {
-      stateContext.SetPermanentFloatParameter(n"MidAirSlideLoggedRequest", request.value, true);
-      FTLog(s"MidAirSlide refused: speed2D=\(speed) min=\(minSpeed) angle=\(angle) max=\(maxAngle) landingType=\(landingType) tooFast=\(tooFast) cameraYaw=\(cameraYaw) vz=\(velocity.Z)");
+      stateContext.SetPermanentFloatParameter(n"AerialSlideLoggedRequest", request.value, true);
+      FTLog(s"AerialSlide refused: speed2D=\(speed) min=\(minSpeed) angle=\(angle) max=\(maxAngle) landingType=\(landingType) tooFast=\(tooFast) cameraYaw=\(cameraYaw) vz=\(velocity.Z)");
     }
   }
   return allowed;
@@ -129,19 +129,19 @@ protected const func EnterCondition(const stateContext: ref<StateContext>, const
 @wrapMethod(SlideFallEvents)
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
-  if MidAirSlideAge(stateContext, n"MidAirSlideRequestTime", scriptInterface) > MidAirSlideRequestWindow() && !MidAirSlideResume(stateContext, scriptInterface) {
+  if AerialSlideAge(stateContext, n"AerialSlideRequestTime", scriptInterface) > AerialSlideRequestWindow() && !AerialSlideResume(stateContext, scriptInterface) {
     return;
   }
-  stateContext.SetPermanentFloatParameter(n"MidAirSlideRequestTime", -1000.0, true);
-  stateContext.SetPermanentFloatParameter(n"MidAirSlideResumeTime", -1000.0, true);
-  stateContext.SetPermanentFloatParameter(n"MidAirSlideEnterTime", MidAirSlideNow(scriptInterface), true);
+  stateContext.SetPermanentFloatParameter(n"AerialSlideRequestTime", -1000.0, true);
+  stateContext.SetPermanentFloatParameter(n"AerialSlideResumeTime", -1000.0, true);
+  stateContext.SetPermanentFloatParameter(n"AerialSlideEnterTime", AerialSlideNow(scriptInterface), true);
   // Toggle crouch: an air dash clears the toggle, and the ground slide ends without it.
   if scriptInterface.GetActionValue(n"Crouch") <= 0.0 {
     stateContext.SetConditionBoolParameter(n"CrouchToggled", true, true);
   }
-  if MidAirSlideDebug() {
+  if AerialSlideDebug() {
     let velocity: Vector4 = DefaultTransition.GetLinearVelocity(scriptInterface);
-    FTLog(s"MidAirSlide entered in the air: speed2D=\(Vector4.Length2D(velocity)) vz=\(velocity.Z) hold=\(scriptInterface.GetActionValue(n"Crouch"))");
+    FTLog(s"AerialSlide entered in the air: speed2D=\(Vector4.Length2D(velocity)) vz=\(velocity.Z) hold=\(scriptInterface.GetActionValue(n"Crouch"))");
   }
 }
 
@@ -157,11 +157,11 @@ protected const func EnterCondition(const stateContext: ref<StateContext>, const
 @wrapMethod(SlideEvents)
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
-  if MidAirSlideDebug() {
-    let age: Float = MidAirSlideAge(stateContext, n"MidAirSlideEnterTime", scriptInterface);
+  if AerialSlideDebug() {
+    let age: Float = AerialSlideAge(stateContext, n"AerialSlideEnterTime", scriptInterface);
     if age <= 10.0 {
-      stateContext.SetPermanentFloatParameter(n"MidAirSlideEnterTime", -1000.0, true);
-      FTLog(s"MidAirSlide ground slide: \(age) s after the mid-air entry, speed2D=\(Vector4.Length2D(DefaultTransition.GetLinearVelocity(scriptInterface)))");
+      stateContext.SetPermanentFloatParameter(n"AerialSlideEnterTime", -1000.0, true);
+      FTLog(s"AerialSlide ground slide: \(age) s after the mid-air entry, speed2D=\(Vector4.Length2D(DefaultTransition.GetLinearVelocity(scriptInterface)))");
     }
   }
 }

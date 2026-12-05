@@ -1,4 +1,4 @@
-# Mid-Air Slide
+# Aerial Slide
 
 Press Crouch in the air and V slides before touching the ground, then lands in a slide at full speed.
 
@@ -28,8 +28,8 @@ In the game a slide can only start on the ground, and a landing first drops V in
 Install with Mod Organizer 2 or Vortex, or extract into the game folder. The files go to:
 
 ```
-bin/x64/plugins/cyber_engine_tweaks/mods/MidAirSlide/init.lua
-r6/scripts/MidAirSlide/MidAirSlide.reds
+bin/x64/plugins/cyber_engine_tweaks/mods/AerialSlide/init.lua
+r6/scripts/AerialSlide/AerialSlide.reds
 ```
 
 ## Uninstallation
@@ -43,11 +43,11 @@ Remove the files above.
 
 - The game has an airborne slide state, `slideFall`, entered only by sliding off a ledge. On ground contact it hands over to `slideAfterFall`, a ground slide without an entry animation or a minimum time.
 - `init.lua` adds `slideFall` to the transition lists of `fall`, `jump`, `doubleJump`, `chargeJump` and `dodgeAir`, and `dodge` (the dash) to the list of `slideFall`. The lists are read from TweakDB when the mod loads, so entries other mods added stay in place.
-- `MidAirSlide.reds` decides when the new transitions fire. A Crouch press in the air is kept for one second. `SlideFallDecisions.EnterCondition` lets it through when horizontal speed is at least the slide's `minSpeedToEnter`, the motion is within the slide's `enterAngleThreshold` of V's facing, the landing ahead is not a hard one, and `slideFall` would not leave again at once (fall speed, camera angle). Coming from a ground slide, the game's own rule applies unchanged.
+- `AerialSlide.reds` decides when the new transitions fire. A Crouch press in the air is kept for one second. `SlideFallDecisions.EnterCondition` lets it through when horizontal speed is at least the slide's `minSpeedToEnter`, the motion is within the slide's `enterAngleThreshold` of V's facing, the landing ahead is not a hard one, and `slideFall` would not leave again at once (fall speed, camera angle). Coming from a ground slide, the game's own rule applies unchanged.
 - On entry the crouch toggle is set when Crouch is not held: an air dash clears it, and the ground slide ends without it.
 - The dash out of `slideFall` uses the game's own check: the perk, stamina, cooldown, and not used since the last ground state. Ground contact inside `slideFall` clears that last flag and the jump counters, the way entering a ground state does.
 - After a dash out of `slideFall`, the slide is entered again without a new press while Crouch is held or toggled.
-- `MidAirSlideDebug()` in the script writes entries, refusals and speeds to the Cyber Engine Tweaks game log.
+- `AerialSlideDebug()` in the script writes entries, refusals and speeds to the Cyber Engine Tweaks game log.
 
 </details>
 

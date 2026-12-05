@@ -1,10 +1,10 @@
-# Builds dist/MidAirSlide-<version>.zip in game-folder layout (bin/..., r6/...).
+# Builds dist/AerialSlide-<version>.zip in game-folder layout (bin/..., r6/...).
 param([Parameter(Mandatory = $true)][string]$Version)
 $root = Split-Path -Parent $PSScriptRoot
 
 $dist = Join-Path $root "dist"
 New-Item -ItemType Directory -Force $dist | Out-Null
-$zip = Join-Path $dist "MidAirSlide-$Version.zip"
+$zip = Join-Path $dist "AerialSlide-$Version.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path (Join-Path $root "bin"), (Join-Path $root "r6") -DestinationPath $zip
 "Built $zip"

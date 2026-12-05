@@ -1,6 +1,6 @@
 -- Adds transitions around slideFall (the game's airborne slide state):
 -- from the air states into it, and from it to the air dash.
--- When they may fire is decided in r6/scripts/MidAirSlide and by the game's
+-- When they may fire is decided in r6/scripts/AerialSlide and by the game's
 -- own dash rules.
 
 local transitions = {
@@ -31,11 +31,11 @@ registerForEvent("onInit", function()
 				TweakDB:SetFlat(base .. ".transitionTo", targets)
 				TweakDB:SetFlat(base .. ".transitionCondition", conditions)
 			end
-			print("[MidAirSlide] " .. entry.state .. " -> " .. entry.target .. ": "
+			print("[AerialSlide] " .. entry.state .. " -> " .. entry.target .. ": "
 				.. #TweakDB:GetFlat(base .. ".transitionTo") .. " targets, "
 				.. #TweakDB:GetFlat(base .. ".transitionCondition") .. " conditions")
 		else
-			print("[MidAirSlide] skipped " .. entry.state .. ": transition lists missing or uneven")
+			print("[AerialSlide] skipped " .. entry.state .. ": transition lists missing or uneven")
 		end
 	end
 end)

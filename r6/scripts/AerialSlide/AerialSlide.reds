@@ -8,7 +8,7 @@ module AerialSlide
 // (AerialSlide/init.lua). This file decides when they may fire.
 
 // Writes entries and refusals to the CET game log (gamelog.log).
-public func AerialSlideDebug() -> Bool = true
+public func AerialSlideDebug() -> Bool = false
 
 // Seconds a crouch press in the air stays valid.
 public func AerialSlideRequestWindow() -> Float = 1.0
@@ -39,15 +39,20 @@ public func AerialSlideResume(const stateContext: ref<StateContext>, const scrip
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   let fromSlideFall: Bool = Equals(stateContext.GetStateMachineCurrentState(n"Locomotion"), n"slideFall");
   wrappedMethod(stateContext, scriptInterface);
+  stateContext.SetPermanentFloatParameter(n"AerialSlideDashFix", -1.0, true);
   if fromSlideFall {
     stateContext.SetPermanentFloatParameter(n"AerialSlideResumeTime", AerialSlideNow(scriptInterface), true);
+    // The dash sizes its braking from the Deceleration stat it reads on
+    // entry. Coming out of a slide that stat is still halved for a moment, so
+    // the dash would brake almost twice as hard. OnUpdate redoes it.
+    stateContext.SetPermanentFloatParameter(n"AerialSlideDashFix", AerialSlideDeceleration(scriptInterface), true);
     if AerialSlideDebug() {
       FTLog("AerialSlide: air dash out of the mid-air slide");
     }
   }
 }
 
-// Remember a crouch press made in the air, also during an air dash.
+// Remember a crouch press made in the air.
 @wrapMethod(LocomotionAirEvents)
 protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(timeDelta, stateContext, scriptInterface);
@@ -64,6 +69,41 @@ protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scrip
   if this.IsTouchingGround(scriptInterface) {
     return;
   }
+  AerialSlideWatchCrouch(stateContext, scriptInterface);
+}
+
+// The air dash is the ground dash state entered in the air, so a crouch
+// press during it is watched here.
+@wrapMethod(DodgeEvents)
+protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(timeDelta, stateContext, scriptInterface);
+  if !this.IsTouchingGround(scriptInterface) {
+    AerialSlideWatchCrouch(stateContext, scriptInterface);
+  }
+  // Dash out of the airborne slide: once the slide's hold on the
+  // Deceleration stat is gone (the stat changes), size the dash's braking
+  // again, the way a dash from a jump gets it.
+  let entry: StateResultFloat = stateContext.GetPermanentFloatParameter(n"AerialSlideDashFix");
+  if entry.valid && entry.value > 0.0 && (AbsF(AerialSlideDeceleration(scriptInterface) - entry.value) > 0.01 || this.GetInStateTime() >= 0.15) {
+    stateContext.SetPermanentFloatParameter(n"AerialSlideDashFix", -1.0, true);
+    if IsDefined(this.m_airDashDecelerationModifier) {
+      this.m_airDashDecelerationModifier = this.DisableMovementDecelerationStatModifier(stateContext, scriptInterface, this.m_airDashDecelerationModifier);
+      this.m_airDashDecelerationModifier = this.EnableMovementDecelerationStatModifier(stateContext, scriptInterface, this.m_airDashDecelerationModifier, this.GetStaticFloatParameterDefault("airDashMovementDecelerationModifier", -0.71));
+    } else {
+      if IsDefined(this.m_dashDecelerationModifier) {
+        this.m_dashDecelerationModifier = this.DisableMovementDecelerationStatModifier(stateContext, scriptInterface, this.m_dashDecelerationModifier);
+        this.m_dashDecelerationModifier = this.EnableMovementDecelerationStatModifier(stateContext, scriptInterface, this.m_dashDecelerationModifier, this.GetStaticFloatParameterDefault("dashMovementDecelerationModifier", -0.71));
+      }
+    }
+  }
+}
+
+public func AerialSlideDeceleration(scriptInterface: ref<StateGameScriptInterface>) -> Float {
+  return scriptInterface.GetStatsSystem().GetStatValue(Cast<StatsObjectID>(scriptInterface.executionOwnerEntityID), gamedataStatType.Deceleration);
+}
+
+// Records a crouch press of this frame as a request for the airborne slide.
+public func AerialSlideWatchCrouch(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   // Jump cancels crouch in the game, so it cancels the request too.
   if scriptInterface.IsActionJustPressed(n"Jump") {
     stateContext.SetPermanentFloatParameter(n"AerialSlideRequestTime", -1000.0, true);

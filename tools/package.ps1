@@ -1,4 +1,5 @@
 # Builds dist/AerialSlide-<version>.zip in game-folder layout (bin/..., r6/...).
+# Run with PowerShell 7 (pwsh): Windows PowerShell 5 writes backslash paths into the zip.
 param([Parameter(Mandatory = $true)][string]$Version)
 $root = Split-Path -Parent $PSScriptRoot
 

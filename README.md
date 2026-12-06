@@ -6,24 +6,24 @@ Start your slide while in mid air to maintain your momentum.
 
 Press Crouch in the air and V slides before touching the ground, then lands in the slide at full speed.
 
-In the game a slide has to wait for the landing, and the landing gives it one chance. With Crouch (Toggle), a quick jump and air dash loses that chance: V lands upright and the dash's speed is gone. With this mod the slide starts in the air and the landing is part of it.
+In the game a slide has to wait for the landing, and the landing eats the speed: 0.3 seconds after touching down V is back at sprint speed, and the slide runs on that. With this mod the slide starts in the air and runs on the speed of the jump and the air dash.
 
 ## Comparison
 
-**One jump, an air dash, Crouch (Toggle) during the dash.** Left without the mod, right with it.
+**One jump and an air dash, then a slide.** Left without the mod: Crouch right after the landing, the slide starts at sprint speed. Right with it: Crouch in the air, the slide keeps the speed of the dash.
 
-![The same jump and air dash without and with Aerial Slide](screenshots/compare.gif)
+![The same jump and air dash without and with Aerial Slide](screenshots/compare.webp)
 
 ## Features
 
 - **Slide in the air:** press Crouch after a jump, double jump or air dash, or during the dash, and V drops into the slide while still airborne. It needs slide speed and forward motion, like a slide on the ground.
 - **Land in a slide:** touching the ground continues the slide with the speed V had in the air. No landing, no run-up.
 
-  ![Slide in the air, land in the slide, jump out and do it again](screenshots/chain.gif)
+  ![Slide in the air, land in the slide, jump out and do it again](screenshots/chain.webp)
 
 - **Air dash out of the slide:** Dodge/Dash works from the airborne slide and keeps its full speed. With Crouch still held or toggled, the slide resumes when the dash ends.
 
-  ![Sliding in the air, dashing out of it, the slide resumes](screenshots/dash-out.gif)
+  ![Sliding in the air, dashing out of it, the slide resumes](screenshots/dash-out.webp)
 
 - **Ground contact gives the air dash and double jump back**, as a landing does. Sliding in the air alone does not, so one dash per jump stays one dash per jump.
 - **Crouch (Hold) and Crouch (Toggle)** both work.
@@ -65,7 +65,7 @@ Remove the files above.
 - After a dash out of `slideFall`, the slide is entered again without a new press while Crouch is held or toggled.
 - The air dash is the ground dash state (`dodge`) entered in the air, so a Crouch press during it is watched there too.
 - The dash sizes its braking from the Deceleration stat it reads on entry. Coming out of a slide that stat is still halved for a moment, and the dash would brake almost twice as hard (measured: 63 instead of 36 m/s², ending at 5 instead of 15 m/s). The script sizes it again once the stat has settled.
-- What the game does on its own, measured on 2.5: Crouch held or toggled through a long fall slides on landing. Crouch (Toggle) is refused when the last air state lasted under 0.5 s, which is every landing shortly after an air dash, and V lands in a crouch or a run.
+- What the game does on its own, measured on 2.5: after a jump and air dash V lands at about 15 m/s and is down to sprint speed (7.9 m/s) 0.3 s later, so a slide started after the landing runs on sprint speed. Crouch held or toggled through a long fall slides on the landing itself. Crouch (Toggle) pressed in the air is refused when the last air state lasted under 0.5 s, which is every landing shortly after an air dash.
 - `AerialSlideDebug()` in the script writes entries, refusals and speeds to the Cyber Engine Tweaks game log.
 
 </details>

@@ -169,6 +169,12 @@ protected const func EnterCondition(const stateContext: ref<StateContext>, const
 @wrapMethod(SlideFallEvents)
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
+  // Every air state tells the animation V is airborne, and the slide pose
+  // then lasts only for its entry before the falling pose takes over. Say
+  // grounded, so the slide pose holds until touchdown.
+  let pose: ref<AnimFeature_PlayerLocomotionStateMachine> = new AnimFeature_PlayerLocomotionStateMachine();
+  pose.inAirState = false;
+  scriptInterface.SetAnimationParameterFeature(n"LocomotionStateMachine", pose);
   if AerialSlideAge(stateContext, n"AerialSlideRequestTime", scriptInterface) > AerialSlideRequestWindow() && !AerialSlideResume(stateContext, scriptInterface) {
     return;
   }
@@ -204,4 +210,82 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
       FTLog(s"AerialSlide ground slide: \(age) s after the mid-air entry, speed2D=\(Vector4.Length2D(DefaultTransition.GetLinearVelocity(scriptInterface)))");
     }
   }
+}
+
+// Camera height above V's position in a settled ground slide, in metres.
+public func AerialSlideCameraHeight() -> Float = 0.47
+
+// With the slide pose held in a fast fall the animation pulls the camera down
+// into V's legs (about 0.3 m). This lifts the first person camera back to its
+// ground slide height, on top of whatever local offset it already has.
+// `active` false takes the lift out again.
+public func AerialSlideLiftCamera(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>, active: Bool) -> Void {
+  let stored: StateResultFloat = stateContext.GetPermanentFloatParameter(n"AerialSlideCameraLift");
+  let applied: Float = stored.valid ? stored.value : 0.0;
+  if !active && applied == 0.0 {
+    return;
+  }
+  let player: ref<PlayerPuppet> = scriptInterface.executionOwner as PlayerPuppet;
+  if !IsDefined(player) {
+    return;
+  }
+  let camera: ref<FPPCameraComponent> = player.GetFPPCameraComponent();
+  if !IsDefined(camera) {
+    return;
+  }
+  let lift: Float = 0.0;
+  if active {
+    let cameraAt: Vector4 = Matrix.GetTranslation(camera.GetLocalToWorld());
+    let playerAt: Vector4 = player.GetWorldPosition();
+    let height: Float = cameraAt.Z - playerAt.Z - applied;
+    lift = ClampF(AerialSlideCameraHeight() - height, 0.0, 0.5);
+  }
+  if AbsF(lift - applied) > 0.0005 {
+    let local: Vector4 = camera.GetLocalPosition();
+    local.Z = local.Z - applied + lift;
+    camera.SetLocalPosition(local);
+    stateContext.SetPermanentFloatParameter(n"AerialSlideCameraLift", lift, true);
+  }
+}
+
+// The lift starts once the slide's entry animation is over.
+@wrapMethod(SlideFallEvents)
+protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(timeDelta, stateContext, scriptInterface);
+  if this.GetInStateTime() > 0.5 {
+    stateContext.SetPermanentBoolParameter(n"AerialSlideCameraHold", true, true);
+    AerialSlideLiftCamera(stateContext, scriptInterface, true);
+  }
+}
+
+// After touchdown the camera settles by itself within a moment: follow it
+// down to no lift.
+@wrapMethod(SlideEvents)
+protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(timeDelta, stateContext, scriptInterface);
+  let hold: StateResultBool = stateContext.GetPermanentBoolParameter(n"AerialSlideCameraHold");
+  if hold.valid && hold.value {
+    let settling: Bool = this.GetInStateTime() < 0.7;
+    AerialSlideLiftCamera(stateContext, scriptInterface, settling);
+    if !settling {
+      stateContext.SetPermanentBoolParameter(n"AerialSlideCameraHold", false, true);
+    }
+  }
+}
+
+// Any other state takes the lift out at once.
+@wrapMethod(LocomotionEventsTransition)
+public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(stateContext, scriptInterface);
+  if !IsDefined(this as SlideEvents) && !IsDefined(this as SlideFallEvents) {
+    stateContext.SetPermanentBoolParameter(n"AerialSlideCameraHold", false, true);
+    AerialSlideLiftCamera(stateContext, scriptInterface, false);
+  }
+}
+
+@wrapMethod(LocomotionEventsTransition)
+public func OnForcedExit(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(stateContext, scriptInterface);
+  stateContext.SetPermanentBoolParameter(n"AerialSlideCameraHold", false, true);
+  AerialSlideLiftCamera(stateContext, scriptInterface, false);
 }

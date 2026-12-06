@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 (2026-12-06)
+
+- V holds the slide pose in the air until touchdown. Before, it changed to the falling pose after the slide's entry.
+
 ## 1.0.0 (2026-12-06)
 
 - Crouch in the air starts a slide before touching the ground.

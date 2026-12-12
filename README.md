@@ -19,7 +19,11 @@ In the game a slide has to wait for the landing, and the landing eats the speed:
 - **Slide in the air:** press Crouch after a jump, double jump or air dash, or during the dash, and V drops into the slide while still airborne. It needs slide speed and forward motion, like a slide on the ground.
 - **Land in a slide:** V holds the slide all the way down, and touching the ground continues it with the speed V had in the air. No landing, no run-up.
 
-  ![Jump, air dash, double jump, slide in the air down to the ground, and again](screenshots/chain.webp)
+  ![Jump, air dash, double jump, slide in the air down to the ground](screenshots/aerial-slide-unarmed.gif)
+
+- **Shoot while sliding:** weapons stay ready during the airborne slide and the ground slide after it, so V can aim and fire.
+
+  ![Firing through the airborne slide and the landing](screenshots/aerial-slide-shooting.gif)
 
 - **Air dash out of the slide:** Dodge/Dash works from the airborne slide and keeps its full speed. With Crouch still held or toggled, the slide resumes when the dash ends.
 
@@ -58,7 +62,9 @@ Remove the files above.
 - The game has an airborne slide state, `slideFall`, entered only by sliding off a ledge. On ground contact it hands over to `slideAfterFall`, a ground slide without an entry animation or a minimum time.
 - `init.lua` adds `slideFall` to the transition lists of `fall`, `jump`, `doubleJump`, `chargeJump` and `dodgeAir`, and `dodge` (the dash) to the list of `slideFall`. The lists are read from TweakDB when the mod loads, so entries other mods added stay in place.
 - `AerialSlide.reds` decides when the new transitions fire. A Crouch press in the air is kept for one second. `SlideFallDecisions.EnterCondition` lets it through when horizontal speed is at least the slide's `minSpeedToEnter`, the motion is within the slide's `enterAngleThreshold` of V's facing, the landing ahead is not a hard one, and `slideFall` would not leave again at once (fall speed, camera angle). Coming from a ground slide, the game's own rule applies unchanged.
-- Every air state tells the animation that V is airborne, and the slide pose then lasts only for its entry before the falling pose takes over. On entering `slideFall` the script says grounded instead, so the slide pose holds until touchdown. In a fast fall that pulls the first person camera about 0.3 m down into V's legs, so the script lifts the camera back to its ground slide height (0.47 m above V's position) and lets go within 0.7 s of touchdown.
+- Every air state tells the animation that V is airborne, and the slide pose then lasts only for its entry before the falling pose takes over. On entering `slideFall` the script says grounded instead, so the slide pose holds until touchdown.
+- The first person camera has its own animation layer. A jump or double jump starts its jump camera, which the game ends only with the landing event; a slide from the air never lands, so the jump camera kept playing over the slide pose and sank the camera into V's legs. On entry the script sends the landing event and the crouch value a ground slide sets, only when that jump camera is playing and V's hands are empty (with something in the hands the camera plays the held item's jump camera, which has no drop).
+- The script grants `CanWeaponShootWhileSliding` (the stat the game's own perk sets) from the airborne entry until the slide ends, so weapons stay ready. Slides started on the ground keep the game's rule. The modifier is runtime only and not saved.
 - On entry the crouch toggle is set when Crouch is not held: an air dash clears it, and the ground slide ends without it.
 - The dash out of `slideFall` uses the game's own check: the perk, stamina, cooldown, and not used since the last ground state. Ground contact inside `slideFall` clears that last flag and the jump counters, the way entering a ground state does.
 - After a dash out of `slideFall`, the slide is entered again without a new press while Crouch is held or toggled.

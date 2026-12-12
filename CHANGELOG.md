@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 (2026-12-12)
+
+- The camera no longer dips into V's legs at the start of an airborne slide. The game kept its jump camera running over the slide; the slide now ends it the way a landing does.
+- Weapons stay ready during the mod's slides (the airborne slide and the ground slide after it), so V can aim and fire. Slides started on the ground keep the game's own rule.
+
 ## 1.0.1 (2026-12-06)
 
 - V holds the slide pose in the air until touchdown. Before, it changed to the falling pose after the slide's entry.

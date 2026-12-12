@@ -39,6 +39,9 @@ public func AerialSlideResume(const stateContext: ref<StateContext>, const scrip
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   let fromSlideFall: Bool = Equals(stateContext.GetStateMachineCurrentState(n"Locomotion"), n"slideFall");
   wrappedMethod(stateContext, scriptInterface);
+  if !this.m_crouching || !this.IsTouchingGround(scriptInterface) {
+    AerialSlideJumpCamera(stateContext, scriptInterface, 0);
+  }
   stateContext.SetPermanentFloatParameter(n"AerialSlideDashFix", -1.0, true);
   if fromSlideFall {
     stateContext.SetPermanentFloatParameter(n"AerialSlideResumeTime", AerialSlideNow(scriptInterface), true);
@@ -114,6 +117,95 @@ public func AerialSlideWatchCrouch(stateContext: ref<StateContext>, scriptInterf
   }
 }
 
+// The modifier that lets V shoot during the mod's slides, held while it is
+// granted. The field itself is not saved, so it is null after a load.
+@addField(PlayerPuppet)
+public let aerialSlideFireMod: ref<gameStatModifierData>;
+
+// Grants or takes back the game's CanWeaponShootWhileSliding flag (the
+// effect of the Reflexes perk that allows shooting while sliding). One modifier at most, so a repeated grant does
+// nothing and a take-back always removes the one that was added.
+public func AerialSlideAllowFire(player: ref<PlayerPuppet>, active: Bool) -> Void {
+  if !IsDefined(player) {
+    return;
+  }
+  let stats: ref<StatsSystem> = GameInstance.GetStatsSystem(player.GetGame());
+  let id: StatsObjectID = Cast<StatsObjectID>(player.GetEntityID());
+  if active && !IsDefined(player.aerialSlideFireMod) {
+    player.aerialSlideFireMod = RPGManager.CreateStatModifier(gamedataStatType.CanWeaponShootWhileSliding, gameStatModifierType.Additive, 1.0);
+    stats.AddModifier(id, player.aerialSlideFireMod);
+  } else {
+    if !active && IsDefined(player.aerialSlideFireMod) {
+      stats.RemoveModifier(id, player.aerialSlideFireMod);
+      player.aerialSlideFireMod = null;
+    }
+  }
+}
+
+// Death and unloading end the slide without a state exit.
+@wrapMethod(PlayerPuppet)
+protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {
+  AerialSlideAllowFire(this, false);
+  return wrappedMethod(evt);
+}
+
+@wrapMethod(PlayerPuppet)
+protected cb func OnDetach() -> Bool {
+  AerialSlideAllowFire(this, false);
+  return wrappedMethod();
+}
+
+// The camera's jump animation starts on the game's Jump and DoubleJump
+// animation events and ends on Dodge or Land. After Jump it also ends by
+// itself after 1 s, after DoubleJump only on one of those events. These
+// wraps keep track of it, so the slide entry sends Land only when needed.
+// kind: 1 jump, 2 double jump, 0 ended.
+public func AerialSlideJumpCamera(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>, kind: Int32) -> Void {
+  stateContext.SetPermanentIntParameter(n"AerialSlideJumpCamera", kind, true);
+  stateContext.SetPermanentFloatParameter(n"AerialSlideJumpCameraTime", AerialSlideNow(scriptInterface), true);
+}
+
+public func AerialSlideJumpCameraOn(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  if !AerialSlideHandsEmpty(scriptInterface) {
+    return false;
+  }
+  let kind: Int32 = stateContext.GetIntParameter(n"AerialSlideJumpCamera", true);
+  return kind == 2 || kind == 1 && AerialSlideAge(stateContext, n"AerialSlideJumpCameraTime", scriptInterface) < 1.0;
+}
+
+// With something in V's hands the camera plays the held item's jump
+// animation instead, which has no camera drop; Land would only add its
+// landing dip. The camera picks this when the jump starts and keeps it.
+public func AerialSlideHandsEmpty(const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
+  let items: ref<TransactionSystem> = scriptInterface.GetTransactionSystem();
+  let owner: ref<GameObject> = scriptInterface.executionOwner;
+  return !IsDefined(items.GetItemInSlot(owner, t"AttachmentSlots.WeaponRight")) && !IsDefined(items.GetItemInSlot(owner, t"AttachmentSlots.WeaponLeft"));
+}
+
+@wrapMethod(JumpEvents)
+protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(stateContext, scriptInterface);
+  AerialSlideJumpCamera(stateContext, scriptInterface, AerialSlideHandsEmpty(scriptInterface) ? 1 : 0);
+}
+
+@wrapMethod(CoolExitJumpEvents)
+protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(stateContext, scriptInterface);
+  AerialSlideJumpCamera(stateContext, scriptInterface, AerialSlideHandsEmpty(scriptInterface) ? 1 : 0);
+}
+
+@wrapMethod(DoubleJumpEvents)
+public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(stateContext, scriptInterface);
+  AerialSlideJumpCamera(stateContext, scriptInterface, AerialSlideHandsEmpty(scriptInterface) ? 2 : 0);
+}
+
+@wrapMethod(AbstractLandEvents)
+public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(stateContext, scriptInterface);
+  AerialSlideJumpCamera(stateContext, scriptInterface, 0);
+}
+
 // Entry into slideFall. From a ground slide the game's own rule applies.
 // From the air it needs a fresh crouch press, slide speed and forward motion.
 @wrapMethod(SlideFallDecisions)
@@ -181,6 +273,19 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   stateContext.SetPermanentFloatParameter(n"AerialSlideRequestTime", -1000.0, true);
   stateContext.SetPermanentFloatParameter(n"AerialSlideResumeTime", -1000.0, true);
   stateContext.SetPermanentFloatParameter(n"AerialSlideEnterTime", AerialSlideNow(scriptInterface), true);
+  // Shooting is allowed from here until the ground slide ends. A dash out
+  // takes it back, and a resumed slide grants it again.
+  AerialSlideAllowFire(scriptInterface.executionOwner as PlayerPuppet, true);
+  // The camera keeps playing the jump camera animation until the game's
+  // landing event, which a slide from the air never gets. Over the slide pose
+  // it sinks the camera into V's legs. Send the landing event and the crouch
+  // value a ground slide has, so the camera goes to its slide behaviour now.
+  if AerialSlideJumpCameraOn(stateContext, scriptInterface) {
+    scriptInterface.PushAnimationEvent(n"Land");
+    scriptInterface.SetAnimationParameterFloat(n"crouch", 1.0);
+    stateContext.SetPermanentBoolParameter(n"AerialSlideCrouchPose", true, true);
+    AerialSlideJumpCamera(stateContext, scriptInterface, 0);
+  }
   // Toggle crouch: an air dash clears the toggle, and the ground slide ends without it.
   if scriptInterface.GetActionValue(n"Crouch") <= 0.0 {
     stateContext.SetConditionBoolParameter(n"CrouchToggled", true, true);
@@ -188,6 +293,16 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   if AerialSlideDebug() {
     let velocity: Vector4 = DefaultTransition.GetLinearVelocity(scriptInterface);
     FTLog(s"AerialSlide entered in the air: speed2D=\(Vector4.Length2D(velocity)) vz=\(velocity.Z) hold=\(scriptInterface.GetActionValue(n"Crouch"))");
+  }
+}
+
+// Puts back the crouch value set for the camera at the airborne slide entry,
+// when the slide ends without a ground slide (which sets its own).
+public func AerialSlideEndCrouchPose(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  let set: StateResultBool = stateContext.GetPermanentBoolParameter(n"AerialSlideCrouchPose");
+  if set.valid && set.value {
+    stateContext.SetPermanentBoolParameter(n"AerialSlideCrouchPose", false, true);
+    scriptInterface.SetAnimationParameterFloat(n"crouch", 0.0);
   }
 }
 
@@ -203,6 +318,8 @@ protected const func EnterCondition(const stateContext: ref<StateContext>, const
 @wrapMethod(SlideEvents)
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
+  // The ground slide owns the crouch value from here.
+  stateContext.SetPermanentBoolParameter(n"AerialSlideCrouchPose", false, true);
   if AerialSlideDebug() {
     let age: Float = AerialSlideAge(stateContext, n"AerialSlideEnterTime", scriptInterface);
     if age <= 10.0 {
@@ -212,80 +329,19 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   }
 }
 
-// Camera height above V's position in a settled ground slide, in metres.
-public func AerialSlideCameraHeight() -> Float = 0.47
-
-// With the slide pose held in a fast fall the animation pulls the camera down
-// into V's legs (about 0.3 m). This lifts the first person camera back to its
-// ground slide height, on top of whatever local offset it already has.
-// `active` false takes the lift out again.
-public func AerialSlideLiftCamera(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>, active: Bool) -> Void {
-  let stored: StateResultFloat = stateContext.GetPermanentFloatParameter(n"AerialSlideCameraLift");
-  let applied: Float = stored.valid ? stored.value : 0.0;
-  if !active && applied == 0.0 {
-    return;
-  }
-  let player: ref<PlayerPuppet> = scriptInterface.executionOwner as PlayerPuppet;
-  if !IsDefined(player) {
-    return;
-  }
-  let camera: ref<FPPCameraComponent> = player.GetFPPCameraComponent();
-  if !IsDefined(camera) {
-    return;
-  }
-  let lift: Float = 0.0;
-  if active {
-    let cameraAt: Vector4 = Matrix.GetTranslation(camera.GetLocalToWorld());
-    let playerAt: Vector4 = player.GetWorldPosition();
-    let height: Float = cameraAt.Z - playerAt.Z - applied;
-    lift = ClampF(AerialSlideCameraHeight() - height, 0.0, 0.5);
-  }
-  if AbsF(lift - applied) > 0.0005 {
-    let local: Vector4 = camera.GetLocalPosition();
-    local.Z = local.Z - applied + lift;
-    camera.SetLocalPosition(local);
-    stateContext.SetPermanentFloatParameter(n"AerialSlideCameraLift", lift, true);
-  }
-}
-
-// The lift starts once the slide's entry animation is over.
-@wrapMethod(SlideFallEvents)
-protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
-  wrappedMethod(timeDelta, stateContext, scriptInterface);
-  if this.GetInStateTime() > 0.5 {
-    stateContext.SetPermanentBoolParameter(n"AerialSlideCameraHold", true, true);
-    AerialSlideLiftCamera(stateContext, scriptInterface, true);
-  }
-}
-
-// After touchdown the camera settles by itself within a moment: follow it
-// down to no lift.
-@wrapMethod(SlideEvents)
-protected func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
-  wrappedMethod(timeDelta, stateContext, scriptInterface);
-  let hold: StateResultBool = stateContext.GetPermanentBoolParameter(n"AerialSlideCameraHold");
-  if hold.valid && hold.value {
-    let settling: Bool = this.GetInStateTime() < 0.7;
-    AerialSlideLiftCamera(stateContext, scriptInterface, settling);
-    if !settling {
-      stateContext.SetPermanentBoolParameter(n"AerialSlideCameraHold", false, true);
-    }
-  }
-}
-
-// Any other state takes the lift out at once.
+// Any other state ends what the airborne slide set.
 @wrapMethod(LocomotionEventsTransition)
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
   if !IsDefined(this as SlideEvents) && !IsDefined(this as SlideFallEvents) {
-    stateContext.SetPermanentBoolParameter(n"AerialSlideCameraHold", false, true);
-    AerialSlideLiftCamera(stateContext, scriptInterface, false);
+    AerialSlideAllowFire(scriptInterface.executionOwner as PlayerPuppet, false);
+    AerialSlideEndCrouchPose(stateContext, scriptInterface);
   }
 }
 
 @wrapMethod(LocomotionEventsTransition)
 public func OnForcedExit(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
-  stateContext.SetPermanentBoolParameter(n"AerialSlideCameraHold", false, true);
-  AerialSlideLiftCamera(stateContext, scriptInterface, false);
+  AerialSlideAllowFire(scriptInterface.executionOwner as PlayerPuppet, false);
+  AerialSlideEndCrouchPose(stateContext, scriptInterface);
 }

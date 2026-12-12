@@ -19,11 +19,11 @@ In the game a slide has to wait for the landing, and the landing eats the speed:
 - **Slide in the air:** press Crouch after a jump, double jump or air dash, or during the dash, and V drops into the slide while still airborne. It needs slide speed and forward motion, like a slide on the ground.
 - **Land in a slide:** V holds the slide all the way down, and touching the ground continues it with the speed V had in the air. No landing, no run-up.
 
-  ![Jump, air dash, double jump, slide in the air down to the ground](screenshots/aerial-slide-unarmed.gif)
+  ![Jump, air dash, double jump, slide in the air down to the ground](screenshots/aerial-slide-unarmed.webp)
 
 - **Shoot while sliding:** weapons stay ready during the airborne slide and the ground slide after it, so V can aim and fire.
 
-  ![Firing through the airborne slide and the landing](screenshots/aerial-slide-shooting.gif)
+  ![Firing through the airborne slide and the landing](screenshots/aerial-slide-shooting.webp)
 
 - **Air dash out of the slide:** Dodge/Dash works from the airborne slide and keeps its full speed. With Crouch still held or toggled, the slide resumes when the dash ends.
 

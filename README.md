@@ -48,6 +48,7 @@ Install with Mod Organizer 2 or Vortex, or extract into the game folder. The fil
 ```
 bin/x64/plugins/cyber_engine_tweaks/mods/AerialSlide/init.lua
 r6/scripts/AerialSlide/AerialSlide.reds
+r6/scripts/AerialSlide/AerialSlideSurface.reds
 ```
 
 ## Uninstallation
@@ -64,6 +65,7 @@ Remove the files above.
 - `AerialSlide.reds` decides when the new transitions fire. A Crouch press in the air is kept for one second. `SlideFallDecisions.EnterCondition` lets it through when horizontal speed is at least the slide's `minSpeedToEnter`, the motion is within the slide's `enterAngleThreshold` of V's facing, the landing ahead is not a hard one, and `slideFall` would not leave again at once (fall speed, camera angle). Coming from a ground slide, the game's own rule applies unchanged.
 - Every air state tells the animation that V is airborne, and the slide pose then lasts only for its entry before the falling pose takes over. On entering `slideFall` the script says grounded instead, so the slide pose holds until touchdown.
 - The first person camera has its own animation layer. A jump or double jump starts its jump camera, which the game ends only with the landing event; a slide from the air never lands, so the jump camera kept playing over the slide pose and sank the camera into V's legs. On entry the script sends the landing event and the crouch value a ground slide sets, only when that jump camera is playing and V's hands are empty (with something in the hands the camera plays the held item's jump camera, which has no drop).
+- The slide sound is started by the slide animation (0.33 s into its entry) and stopped by the game only when a ground slide ends. In the airborne slide the script stops it once the animation has started it, and at touchdown plays the slide sound of the surface below, looked up the way the game's audio data maps physics materials to footstep sounds. When the airborne slide ends any other way (double jump, air dash, fall), the script sends the game's stop.
 - The script grants `CanWeaponShootWhileSliding` (the stat the game's own perk sets) from the airborne entry until the slide ends, so weapons stay ready. Slides started on the ground keep the game's rule. The modifier is runtime only and not saved.
 - On entry the crouch toggle is set when Crouch is not held: an air dash clears it, and the ground slide ends without it.
 - The dash out of `slideFall` uses the game's own check: the perk, stamina, cooldown, and not used since the last ground state. Ground contact inside `slideFall` clears that last flag and the jump counters, the way entering a ground state does.

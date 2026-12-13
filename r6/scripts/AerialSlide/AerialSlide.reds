@@ -145,12 +145,18 @@ public func AerialSlideAllowFire(player: ref<PlayerPuppet>, active: Bool) -> Voi
 // Death and unloading end the slide without a state exit.
 @wrapMethod(PlayerPuppet)
 protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {
+  if IsDefined(this.aerialSlideFireMod) {
+    GameObject.PlaySoundEvent(this, n"lcm_fs_additional_slide_stop");
+  }
   AerialSlideAllowFire(this, false);
   return wrappedMethod(evt);
 }
 
 @wrapMethod(PlayerPuppet)
 protected cb func OnDetach() -> Bool {
+  if IsDefined(this.aerialSlideFireMod) {
+    GameObject.PlaySoundEvent(this, n"lcm_fs_additional_slide_stop");
+  }
   AerialSlideAllowFire(this, false);
   return wrappedMethod();
 }
@@ -276,6 +282,9 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   // Shooting is allowed from here until the ground slide ends. A dash out
   // takes it back, and a resumed slide grants it again.
   AerialSlideAllowFire(scriptInterface.executionOwner as PlayerPuppet, true);
+  // The slide animation starts the slide sound 0.33 s in, here still in the
+  // air. It is stopped then, and started again at touchdown.
+  stateContext.SetPermanentBoolParameter(n"AerialSlideAirSilent", false, true);
   // The camera keeps playing the jump camera animation until the game's
   // landing event, which a slide from the air never gets. Over the slide pose
   // it sinks the camera into V's legs. Send the landing event and the crouch
@@ -320,6 +329,13 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
   wrappedMethod(stateContext, scriptInterface);
   // The ground slide owns the crouch value from here.
   stateContext.SetPermanentBoolParameter(n"AerialSlideCrouchPose", false, true);
+  // A pending stop belongs to an earlier slide.
+  stateContext.SetPermanentFloatParameter(n"AerialSlideSoundStopAt", -1.0, true);
+  let silent: StateResultBool = stateContext.GetPermanentBoolParameter(n"AerialSlideAirSilent");
+  if silent.valid && silent.value {
+    stateContext.SetPermanentBoolParameter(n"AerialSlideAirSilent", false, true);
+    AerialSlideTouchdownSound(scriptInterface);
+  }
   if AerialSlideDebug() {
     let age: Float = AerialSlideAge(stateContext, n"AerialSlideEnterTime", scriptInterface);
     if age <= 10.0 {
@@ -334,6 +350,7 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
 public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
   if !IsDefined(this as SlideEvents) && !IsDefined(this as SlideFallEvents) {
+    AerialSlideEndSound(stateContext, scriptInterface);
     AerialSlideAllowFire(scriptInterface.executionOwner as PlayerPuppet, false);
     AerialSlideEndCrouchPose(stateContext, scriptInterface);
   }
@@ -342,6 +359,62 @@ public func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateG
 @wrapMethod(LocomotionEventsTransition)
 public func OnForcedExit(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
+  AerialSlideEndSound(stateContext, scriptInterface);
   AerialSlideAllowFire(scriptInterface.executionOwner as PlayerPuppet, false);
   AerialSlideEndCrouchPose(stateContext, scriptInterface);
+}
+
+// Slide sound. The game starts it from the slide animation and stops it only
+// when a ground slide (or a dash out of one) ends.
+
+// The airborne slide ended without a ground slide: stop the sound now, and
+// once more when a slide animation still blending out could have started it.
+public func AerialSlideEndSound(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  let player: ref<PlayerPuppet> = scriptInterface.executionOwner as PlayerPuppet;
+  if !IsDefined(player) || !IsDefined(player.aerialSlideFireMod) {
+    return;
+  }
+  SlideEvents.StopSlideSoundEffect(scriptInterface);
+  stateContext.SetPermanentFloatParameter(n"AerialSlideSoundStopAt", AerialSlideNow(scriptInterface) + 0.4, true);
+  stateContext.SetPermanentBoolParameter(n"AerialSlideAirSilent", false, true);
+}
+
+// Touchdown: the slide sound of the surface under V, as the slide animation
+// plays it on the ground.
+public func AerialSlideTouchdownSound(scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  let owner: ref<GameObject> = scriptInterface.executionOwner;
+  let at: Vector4 = owner.GetWorldPosition();
+  let hit: TraceResult;
+  let found: Bool = GameInstance.GetSpatialQueriesSystem(owner.GetGame()).SyncRaycastByCollisionGroup(new Vector4(at.X, at.Y, at.Z + 0.3, 1.0), new Vector4(at.X, at.Y, at.Z - 1.0, 1.0), n"Static", hit, true, false);
+  let sound: CName = n"";
+  if found && TraceResult.IsValid(hit) {
+    sound = AerialSlideSurfaceSound(hit.material);
+  }
+  if AerialSlideDebug() {
+    FTLog(s"AerialSlide touchdown sound: material=\(hit.material) sound=\(sound)");
+  }
+  if IsNameValid(sound) {
+    GameObject.PlaySoundEvent(owner, sound);
+  }
+}
+
+@wrapMethod(LocomotionEventsTransition)
+public func OnUpdate(timeDelta: Float, stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
+  wrappedMethod(timeDelta, stateContext, scriptInterface);
+  let stopAt: StateResultFloat = stateContext.GetPermanentFloatParameter(n"AerialSlideSoundStopAt");
+  if stopAt.valid && stopAt.value > 0.0 && AerialSlideNow(scriptInterface) >= stopAt.value {
+    stateContext.SetPermanentFloatParameter(n"AerialSlideSoundStopAt", -1.0, true);
+    SlideEvents.StopSlideSoundEffect(scriptInterface);
+  }
+  // Airborne slide: the animation starts the sound 0.33 s in. Stop it every
+  // frame around that moment, so it is cut within a frame, and keep it off
+  // until touchdown.
+  let inState: Float = this.GetInStateTime();
+  if IsDefined(this as SlideFallEvents) && inState >= 0.3 && inState <= 0.65 && !this.IsTouchingGround(scriptInterface) {
+    let player: ref<PlayerPuppet> = scriptInterface.executionOwner as PlayerPuppet;
+    if IsDefined(player) && IsDefined(player.aerialSlideFireMod) {
+      stateContext.SetPermanentBoolParameter(n"AerialSlideAirSilent", true, true);
+      SlideEvents.StopSlideSoundEffect(scriptInterface);
+    }
+  }
 }

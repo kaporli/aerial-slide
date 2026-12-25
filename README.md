@@ -38,7 +38,7 @@ In the game a slide has to wait for the landing, and the landing eats the speed:
 
 ## Requirements
 
-- Cyberpunk 2077 **2.5 and 2.51**
+- Cyberpunk 2077 **2.51**
 - [redscript](https://www.nexusmods.com/cyberpunk2077/mods/1511), [Cyber Engine Tweaks](https://www.nexusmods.com/cyberpunk2077/mods/107)
 
 ## Installation

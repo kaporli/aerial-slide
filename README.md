@@ -38,7 +38,7 @@ In the game a slide has to wait for the landing, and the landing eats the speed:
 
 ## Requirements
 
-- Cyberpunk 2077 **2.5**
+- Cyberpunk 2077 **2.5 and 2.51**
 - [redscript](https://www.nexusmods.com/cyberpunk2077/mods/1511), [Cyber Engine Tweaks](https://www.nexusmods.com/cyberpunk2077/mods/107)
 
 ## Installation
@@ -72,6 +72,7 @@ Remove the files above.
 - After a dash out of `slideFall`, the slide is entered again without a new press while Crouch is held or toggled.
 - The air dash is the ground dash state (`dodge`) entered in the air, so a Crouch press during it is watched there too.
 - The dash sizes its braking from the Deceleration stat it reads on entry. Coming out of a slide that stat is still halved for a moment, and the dash would brake almost twice as hard (measured: 63 instead of 36 m/s², ending at 5 instead of 15 m/s). The script sizes it again once the stat has settled.
+- Tested on 2.51 with version 1.0.3. A jump and a double jump both led into an airborne slide. In a jump, air dash and double jump sequence, horizontal speed was 17.89 m/s on entering the airborne slide and 18.01 m/s on entering the ground slide.
 - What the game does on its own, measured on 2.5: after a jump and air dash V lands at about 15 m/s and is down to sprint speed (7.9 m/s) 0.3 s later, so a slide started after the landing runs on sprint speed. Crouch held or toggled through a long fall slides on the landing itself. Crouch (Toggle) pressed in the air is refused when the last air state lasted under 0.5 s, which is every landing shortly after an air dash.
 - `AerialSlideDebug()` in the script writes entries, refusals and speeds to the Cyber Engine Tweaks game log.
 

@@ -385,7 +385,15 @@ public func AerialSlideTouchdownSound(scriptInterface: ref<StateGameScriptInterf
   let owner: ref<GameObject> = scriptInterface.executionOwner;
   let at: Vector4 = owner.GetWorldPosition();
   let hit: TraceResult;
-  let found: Bool = GameInstance.GetSpatialQueriesSystem(owner.GetGame()).SyncRaycastByCollisionGroup(new Vector4(at.X, at.Y, at.Z + 0.3, 1.0), new Vector4(at.X, at.Y, at.Z - 1.0, 1.0), n"Static", hit, true, false);
+  let queries: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(owner.GetGame());
+  let start: Vector4 = new Vector4(at.X, at.Y, at.Z + 0.3, 1.0);
+  let finish: Vector4 = new Vector4(at.X, at.Y, at.Z - 1.0, 1.0);
+  // Roads and platforms can sit over terrain. Only look underneath when
+  // the static geometry query misses, as it does on open ground.
+  let found: Bool = queries.SyncRaycastByCollisionGroup(start, finish, n"Static", hit, true, false);
+  if !found || !TraceResult.IsValid(hit) {
+    found = queries.SyncRaycastByCollisionGroup(start, finish, n"Terrain", hit, true, false);
+  }
   let sound: CName = n"";
   if found && TraceResult.IsValid(hit) {
     sound = AerialSlideSurfaceSound(hit.material);

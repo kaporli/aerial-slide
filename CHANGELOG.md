@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 (2026-12-25)
+
+- Fixed missing slide sounds when starting a slide high in the air and landing on terrain such as dirt. Tested on Cyberpunk 2077 2.51.
+
 ## 1.0.3 (2026-12-13)
 
 - The slide sound starts when V touches the ground, not in the air. It plays the sound of the surface V lands on.
